@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[WithMigration]
 class AuthenticatesUsersTest extends TestCase
 {
-    use AuthenticatesUsers, RefreshDatabase;
+    use RefreshDatabase;
 
     protected function tearDown(): void
     {
@@ -44,7 +44,7 @@ class AuthenticatesUsersTest extends TestCase
         ]);
 
         $response = $this->handleRequestUsing($request, function ($request) {
-            return $this->login($request);
+            return (new LoginController)->login($request);
         })->assertStatus(204);
 
         Event::assertDispatched(function (Attempting $event) {
@@ -66,7 +66,7 @@ class AuthenticatesUsersTest extends TestCase
         ]);
 
         $response = $this->handleRequestUsing(
-            $request, fn ($request) => $this->logout($request)
+            $request, fn ($request) => (new LoginController)->logout($request)
         )->assertStatus(204);
 
         Event::assertDispatched(fn (Logout $event) => $user->is($event->user));
@@ -88,7 +88,7 @@ class AuthenticatesUsersTest extends TestCase
         ]);
 
         $response = $this->handleRequestUsing($request, function ($request) {
-            return $this->login($request);
+            return (new LoginController)->login($request);
         })->assertStatus(204);
 
         Event::assertDispatched(function (Attempting $event) {
@@ -112,7 +112,7 @@ class AuthenticatesUsersTest extends TestCase
         ]);
 
         $response = $this->handleRequestUsing($request, function ($request) {
-            return $this->login($request);
+            return (new LoginController)->login($request);
         })->assertStatus(204);
 
         Event::assertDispatched(function (Attempting $event) {
@@ -133,7 +133,7 @@ class AuthenticatesUsersTest extends TestCase
         ]);
 
         $response = $this->handleRequestUsing($request, function ($request) {
-            return $this->login($request);
+            return (new LoginController)->login($request);
         })->assertUnprocessable();
 
         $this->assertInstanceOf(ValidationException::class, $response->exception);
@@ -155,7 +155,7 @@ class AuthenticatesUsersTest extends TestCase
         ]);
 
         $response = $this->handleRequestUsing($request, function ($request) {
-            return $this->login($request);
+            return (new LoginController)->login($request);
         })->assertUnprocessable();
 
         $this->assertInstanceOf(ValidationException::class, $response->exception);
@@ -184,4 +184,9 @@ class AuthenticatesUsersTest extends TestCase
                 ->then($callback)
         );
     }
+}
+
+class LoginController
+{
+    use AuthenticatesUsers;
 }
