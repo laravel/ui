@@ -2,6 +2,7 @@
 
 namespace Laravel\Ui\Tests\AuthBackend;
 
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
@@ -166,6 +167,34 @@ class AuthenticatesUsersTest extends TestCase
         ], $response->exception->errors());
     }
 
+    #[Test]
+    public function it_throttles_login_attempts_by_the_resolved_user()
+    {
+        Auth::provider('normalizing', fn ($app, $config) => new NormalizingUserProvider($app['hash'], $config['model']));
+        config(['auth.providers.users.driver' => 'normalizing']);
+
+        $user = UserFactory::new()->create(['email' => 'taylor@laravel.com']);
+
+        $login = function ($email, $password) {
+            $request = Request::create('/login', 'POST', [
+                'email' => $email,
+                'password' => $password,
+            ], [], [], [
+                'HTTP_ACCEPT' => 'application/json',
+            ]);
+
+            return $this->handleRequestUsing($request, fn ($request) => (new LoginController)->login($request));
+        };
+
+        foreach (range(1, 5) as $i) {
+            $login('taylor'.str_repeat("\u{200B}", $i).'@laravel.com', 'invalid-password')->assertUnprocessable();
+        }
+
+        $login("taylor\u{200B}\u{200B}\u{200B}\u{200B}\u{200B}\u{200B}@laravel.com", 'invalid-password')->assertTooManyRequests();
+        $login("taylor\u{200B}\u{200B}\u{200B}\u{200B}\u{200B}\u{200B}\u{200B}@laravel.com", 'password')->assertTooManyRequests();
+        $this->assertGuest();
+    }
+
     /**
      * Handle Request using the following pipeline.
      *
@@ -189,4 +218,12 @@ class AuthenticatesUsersTest extends TestCase
 class LoginController
 {
     use AuthenticatesUsers;
+}
+
+class NormalizingUserProvider extends EloquentUserProvider
+{
+    public function retrieveByCredentials(array $credentials)
+    {
+        return parent::retrieveByCredentials(str_replace("\u{200B}", '', $credentials));
+    }
 }
