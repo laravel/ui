@@ -19,9 +19,7 @@ class ThrottleLoginsTest extends TestCase
         $reflection = new \ReflectionClass($throttle);
         $method = $reflection->getMethod('throttleKey');
 
-        $request = $this->mock(Request::class);
-        $request->expects('input')->with('email')->andReturn($email);
-        $request->expects('ip')->andReturn('192.168.0.1');
+        $request = Request::create('/login', 'POST', ['email' => $email], [], [], ['REMOTE_ADDR' => '192.168.0.1']);
 
         $this->assertSame($expectedEmail . '|192.168.0.1', $method->invoke($throttle, $request));
     }
